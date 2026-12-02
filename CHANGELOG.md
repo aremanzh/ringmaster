@@ -2,6 +2,18 @@
 
 Notable, user-facing changes. Newest first.
 
+## Unreleased
+
+- **The desktop app lives in the notification area.** `ringmaster-gui.exe`
+  now has a tray icon. Closing the window hides it there and your tasks keep
+  running, where before it stopped them all. Click the icon to bring the
+  window back; right-click for Start all, Stop all and "Quit and stop all
+  tasks". The icon's tooltip says how many tasks run and how many failed.
+  Start it with `-tray=false` for the old behaviour.
+- **One copy per config file.** Starting the desktop app again shows the
+  window of the copy that is already running. It used to start a second copy
+  that tried to run the same tasks on the same ports.
+
 ## 0.3.0 — 2026-11-24
 
 - **New look and layout, built around the logo.** The home screen is now a

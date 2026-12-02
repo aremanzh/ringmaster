@@ -40,6 +40,7 @@ func main() {
 func run(args []string) error {
 	fs := flag.NewFlagSet("ringmaster-gui", flag.ContinueOnError)
 	configFlag := fs.String("config", "", "path to ringmaster.yaml (default: the current folder, then next to the app, then the per-user config folder)")
+	trayFlag := fs.Bool("tray", true, "show an icon in the notification area; closing the window then hides it there and the tasks keep running")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -49,6 +50,12 @@ func run(args []string) error {
 	configPath, err := config.ResolvePath(*configFlag)
 	if err != nil {
 		return err
+	}
+	// Checked before anything is started: a second copy on the same config
+	// would start the same tasks again and fight the first one for the ports.
+	inst, already := claimInstance(configPath)
+	if already {
+		return nil // the running copy has been asked to show its window
 	}
 	cfg, _, err := config.LoadOrEmpty(configPath)
 	if err != nil {
@@ -66,6 +73,8 @@ func run(args []string) error {
 	}
 
 	app := NewApp(run.Engine)
+	app.tray = *trayFlag
+	app.inst = inst
 	return wails.Run(&options.App{
 		Title:  "Ringmaster " + version,
 		Width:  1180,
@@ -73,8 +82,12 @@ func run(args []string) error {
 		AssetServer: &assetserver.Options{
 			Assets: api.Assets(),
 		},
-		OnStartup:  app.startup,
-		OnShutdown: func(ctx context.Context) { run.Stop() },
-		Bind:       []interface{}{app},
+		OnStartup:     app.startup,
+		OnBeforeClose: app.beforeClose,
+		OnShutdown: func(ctx context.Context) {
+			app.shutdown(ctx)
+			run.Stop()
+		},
+		Bind: []interface{}{app},
 	})
 }

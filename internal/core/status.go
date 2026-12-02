@@ -95,3 +95,44 @@ func dialHost(host string) string {
 	}
 	return host
 }
+
+// Counts is a one-line summary of a status: how many managed tasks there
+// are, how many of them run, and how many failed. Tasks that Ringmaster only
+// watches are not counted.
+type Counts struct {
+	Tasks, Running, Failed int
+}
+
+// Count summarises a status as returned by Engine.Status.
+func Count(projects []ProjectView) Counts {
+	var c Counts
+	for _, p := range projects {
+		for _, t := range p.Tasks {
+			if t.External {
+				continue
+			}
+			c.Tasks++
+			switch {
+			case t.Status == supervisor.StatusRunning:
+				c.Running++
+			case t.Status == supervisor.StatusStarting || t.Status == supervisor.StatusStopping:
+				// on its way; an old start error no longer applies
+			case t.Status == supervisor.StatusFailed || t.StartError != "":
+				c.Failed++
+			}
+		}
+	}
+	return c
+}
+
+// String is the summary as a sentence, short enough for a tooltip.
+func (c Counts) String() string {
+	if c.Tasks == 0 {
+		return "no tasks yet"
+	}
+	s := fmt.Sprintf("%d of %d tasks running", c.Running, c.Tasks)
+	if c.Failed > 0 {
+		s += fmt.Sprintf(", %d failed", c.Failed)
+	}
+	return s
+}

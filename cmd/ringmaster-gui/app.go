@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"github.com/aremanzh/ringmaster/internal/core"
 	"github.com/aremanzh/ringmaster/internal/supervisor"
@@ -23,21 +24,71 @@ type App struct {
 
 	mu         sync.Mutex
 	tailCancel func()
+
+	tray     bool          // show a notification-area icon and hide to it
+	inst     *instance     // single-instance guard; nil when there is none
+	trayOn   atomic.Bool   // the icon is up, so a hidden window can be brought back
+	quitting atomic.Bool   // a real quit is under way: do not hide instead
+	done     chan struct{} // closed on shutdown
 }
 
 // NewApp binds the GUI to an assembled Engine.
-func NewApp(eng *core.Engine) *App { return &App{eng: eng} }
+func NewApp(eng *core.Engine) *App { return &App{eng: eng, done: make(chan struct{})} }
 
 // startup captures the Wails context and starts the status event pump.
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	go a.pumpStatus()
+	if a.tray {
+		a.startTray()
+	}
+	a.inst.onWake(a.showWindow)
 }
 
-// shutdown cancels any live log tail. The daemon lifecycle is stopped by the
-// caller's OnShutdown (run.Stop).
+// shutdown cancels any live log tail and removes the tray icon. The daemon
+// lifecycle is stopped by the caller's OnShutdown (run.Stop).
 func (a *App) shutdown(ctx context.Context) {
 	a.stopTail()
+	a.stopTray()
+	close(a.done)
+}
+
+// beforeClose runs when the window is asked to close. With the tray icon up
+// the window hides and the tasks keep running; the icon's menu has the real
+// Quit. Without the icon, closing the window quits as it always did.
+func (a *App) beforeClose(ctx context.Context) (prevent bool) {
+	if a.quitting.Load() || !a.trayOn.Load() {
+		return false
+	}
+	wruntime.WindowHide(ctx)
+	return true
+}
+
+// showWindow brings the window back from the tray or from the taskbar.
+func (a *App) showWindow() {
+	wruntime.WindowUnminimise(a.ctx)
+	wruntime.WindowShow(a.ctx)
+}
+
+// quit closes the app for real, which stops every task.
+func (a *App) quit() {
+	a.quitting.Store(true)
+	wruntime.Quit(a.ctx)
+}
+
+// allProjects starts or stops every project, as "Start all" and "Stop all"
+// in the window do. A project that cannot start says why on its card.
+func (a *App) allProjects(action string) {
+	for _, p := range a.eng.Status() {
+		managed := false
+		for _, t := range p.Tasks {
+			managed = managed || !t.External
+		}
+		if p.Error != "" || !managed {
+			continue
+		}
+		_ = a.eng.ProjectAction(p.ID, action)
+	}
 }
 
 // pumpStatus forwards every supervisor status transition to the frontend as a

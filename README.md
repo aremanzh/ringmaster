@@ -50,6 +50,8 @@ To write the file by hand instead, copy `ringmaster.example.yaml` to `ringmaster
 
 `ringmaster-gui.exe` runs the same projects in a desktop window instead of a browser. It needs the WebView2 runtime, which ships with Windows 11.
 
+The desktop app puts an icon in the notification area (the tray). Closing the window hides it there and the tasks keep running. Click the icon to get the window back, or right-click it for Start all, Stop all and "Quit and stop all tasks", which is the way to really close it. Its tooltip shows how many tasks are running. Starting `ringmaster-gui.exe` a second time shows the window that is already there. `ringmaster-gui.exe -tray=false` turns the icon off, and closing the window then quits.
+
 The binaries are not code-signed yet, so Windows SmartScreen warns the first time you run them.
 
 To try it before pointing it at your own projects, [`examples/demo`](examples/demo/ringmaster.yaml) has three small invented projects (`shop`, `blog`, `crm`) on PHP 8.4, 8.3 and 8.2, with simulated Vite and queue processes. Each page shows the PHP version that served it. Set `php_roots` and the versions to ones you have in that file, then run `..\..\ringmaster.exe serve` from that folder.
