@@ -2,7 +2,7 @@
 
 Notable, user-facing changes. Newest first.
 
-## Unreleased
+## 0.4.0 — 2026-12-05
 
 - **The desktop app lives in the notification area.** `ringmaster-gui.exe`
   now has a tray icon. Closing the window hides it there and your tasks keep
