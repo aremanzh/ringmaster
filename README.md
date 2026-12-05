@@ -82,6 +82,10 @@ projects:
         argv: ["{php}", "artisan", "queue:work"]
         autostart: false
         restart: always
+      - id: schedule
+        argv: ["{php}", "artisan", "schedule:work"]
+        autostart: false
+        restart: always
 ```
 
 See [`ringmaster.example.yaml`](ringmaster.example.yaml) for every option.
@@ -145,6 +149,7 @@ The token travels over plain HTTP, so anyone who can watch the network can read 
 - `cwd` runs a task in a subfolder of the project, for example `cwd: frontend` in a monorepo. It is relative to the project path and cannot leave it. `cleanup` paths stay relative to the project path.
 - Readiness probes either poll the port (`type: port`, 30 s) or wait for a substring on stdout (`type: stdout`, 60 s).
 - Each task keeps its last 2000 lines (up to 1 MB) of output in memory. Restarting a task keeps that log, so the output from before the restart is still in the log pane, with a `ringmaster: started (pid …)` line where each run begins. Every line also goes to `.ringmaster\logs\<project>_<task>.log` next to the config. That file is appended to across restarts of the task and of Ringmaster; when it passes 4 MB it is moved to `.log.1` the next time the task starts. The log pane shows what was printed since Ringmaster started; the file has the earlier history. Console output that isn't UTF-8 (cp1252, cp850 and so on) is decoded with the active codepage first.
+- Laravel's scheduler runs as a task: `artisan schedule:work` stays in the foreground and runs the schedule every minute, so no cron entry or Task Scheduler job is needed on a dev machine. The Laravel template adds it as `schedule`, and an existing project gets it from "+ Scheduler" under its tasks in Settings. Like the queue worker it has `autostart: false`, so it runs only when you start it; set `autostart: true` if you want it up with the project. What the scheduled commands print is in the task's log.
 - `restart: on-failure` restarts a task that exits with a non-zero code. `restart: always` also restarts it after a clean exit, which is what a queue worker needs: `artisan queue:restart`, `--max-time` and `--max-jobs` all make the worker exit with code 0 and expect something to start it again. Stopping a task yourself never triggers a restart.
 - The first restart comes after 1 s. If the task exits again within 10 s of starting, or before it is ready, the wait doubles each time up to 30 s. After 5 failed restarts in a row the task is marked `failed`. A run of 10 s or more starts the count and the wait over, and clean exits never count toward the limit.
 - `defaults.host: lan` binds to the current LAN IPv4: the adapter with the default route, skipping WSL and Hyper-V adapters. Ringmaster detects it at startup and again on every start or restart. When the address has changed, restarting a task picks up the new IP; tasks already running stay on the old one until restarted. With no LAN, it falls back to `127.0.0.1`.

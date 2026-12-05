@@ -792,7 +792,7 @@ function editorSheetHTML() {
     </div>
     ${adding ? `<div class="field"><label for="ed-preset">Template</label>
       <select class="input" id="ed-preset">
-        <option value="laravel">Laravel: serve, Vite and queue worker</option>
+        <option value="laravel">Laravel: serve, Vite, queue worker and scheduler</option>
         <option value="laravel-serve">Laravel: serve only</option>
         <option value="custom">One command of your own</option>
       </select></div>` : ""}
@@ -801,6 +801,7 @@ function editorSheetHTML() {
       ${adding ? "" : `<span class="hint">A change to a task applies the next time that task is restarted.</span>`}
       ${d.tasks.map(taskRowHTML).join("")}
       <button type="button" class="addline" data-act="ed-add-task" id="ed-add-task">+ Add a task</button>
+      ${commonTasksHTML(d)}
     </div>
     ${adding ? "" : `<div class="danger-zone">
       <button type="button" class="btn danger" id="ed-remove" ${act("remove-project", d.id)}>Remove this project</button>
@@ -874,6 +875,30 @@ function textToEnv(s) {
   return env;
 }
 
+// Laravel's background tasks, offered as one-click additions to a project.
+// Both run in the foreground and are restarted when they exit. They do not
+// start with the project: a scheduler or worker that runs by itself sends
+// real mail and runs real jobs, which is not always wanted on a dev machine.
+//   queue     processes queued jobs
+//   schedule  runs the scheduler every minute, in place of the cron entry
+//             (or Task Scheduler job) a server would have
+const COMMON_TASKS = [
+  { button: "Queue worker", marker: "queue:work",
+    task: { id: "queue", autostart: false, restart: "always", argv: ["{php}", "artisan", "queue:work"] } },
+  { button: "Scheduler", marker: "schedule:work",
+    task: { id: "schedule", autostart: false, restart: "always", argv: ["{php}", "artisan", "schedule:work"] } },
+];
+const commonTask = marker => structuredClone(COMMON_TASKS.find(c => c.marker === marker).task);
+
+// The buttons for the common tasks this project does not have yet.
+function commonTasksHTML(d) {
+  const missing = COMMON_TASKS.filter(c => !d.tasks.some(t => (t.argv || []).includes(c.marker)));
+  if (!missing.length) return "";
+  return `<div class="common-tasks"><span class="hint" id="ed-common-label">Laravel:</span>
+    ${missing.map(c => `<button type="button" class="btn tile sm" data-act="ed-add-common" data-marker="${c.marker}" id="ed-add-${c.task.id}"
+      aria-describedby="ed-common-label">+ ${c.button}</button>`).join("")}</div>`;
+}
+
 function presetTasks(preset) {
   const serve = { id: "serve", primary: true,
     argv: ["{php}", "artisan", "serve", "--host={host}", "--port={port}"], ready: { type: "port" } };
@@ -881,7 +906,7 @@ function presetTasks(preset) {
     return [serve,
       { id: "vite", argv: ["npm.cmd", "run", "dev", "--", "--host={host}"],
         ready: { type: "stdout", match: "ready in" }, cleanup: ["public/hot"] },
-      { id: "queue", autostart: false, restart: "always", argv: ["{php}", "artisan", "queue:work"] }];
+      commonTask("queue:work"), commonTask("schedule:work")];
   if (preset === "laravel-serve") return [serve];
   return [{ id: "run", primary: true, argv: [] }];
 }
@@ -1276,6 +1301,17 @@ document.addEventListener("click", ev => {
       sheet.draft.tasks.push({ id: "", argv: [] });
       redrawEditor();
       return $("ed-tn-" + (sheet.draft.tasks.length - 1)).focus();
+    case "ed-add-common": {
+      readEditor();
+      sheet.dirty = true;
+      const task = commonTask(el.dataset.marker);
+      // The name must be free: a second "queue" becomes "queue-2".
+      const taken = new Set(sheet.draft.tasks.map(t => t.id));
+      for (let n = 2; taken.has(task.id); n++) task.id = `${task.id.replace(/-\d+$/, "")}-${n}`;
+      sheet.draft.tasks.push(task);
+      redrawEditor();
+      return $("ed-tn-" + (sheet.draft.tasks.length - 1)).focus();
+    }
     case "ed-rm-task":
       readEditor();
       sheet.dirty = true;

@@ -43,6 +43,10 @@ projects:
                                      # worker. "on-failure" = only after a
                                      # non-zero exit. Gives up after 5 failed
                                      # restarts in a row.
+      - id: "schedule"
+        argv: ["{php}", "artisan", "schedule:work"]   # Laravel's scheduler: runs
+        autostart: false             # the schedule every minute, in place of a
+        restart: "always"            # cron entry or a Task Scheduler job
 
 # --- more task options ---
 # Every task of a project with a `php` version runs with that PHP's folder

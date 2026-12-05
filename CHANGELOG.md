@@ -10,6 +10,12 @@ Notable, user-facing changes. Newest first.
   window back; right-click for Start all, Stop all and "Quit and stop all
   tasks". The icon's tooltip says how many tasks run and how many failed.
   Start it with `-tray=false` for the old behaviour.
+- **Laravel's scheduler is one click.** The Laravel template now adds a
+  `schedule` task (`artisan schedule:work`), which runs your scheduled
+  commands every minute with no cron entry or Task Scheduler job. For a
+  project you already have, Settings has "+ Scheduler" and "+ Queue worker"
+  under its tasks. Like the queue worker, the scheduler runs only when you
+  start it.
 - **One copy per config file.** Starting the desktop app again shows the
   window of the copy that is already running. It used to start a second copy
   that tried to run the same tasks on the same ports.
